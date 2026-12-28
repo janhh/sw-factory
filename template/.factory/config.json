@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "dashboard": {
+    "port": 8765
+  },
+  "workflow": {
+    "max_repair_rounds": 2
+  }
+}

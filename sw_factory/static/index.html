@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Software Factory</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">LOKAL ARBEIDSFLYT</p>
+      <h1>Software Factory</h1>
+      <p class="subtitle">Én feature om gangen. Tydelige porter. Ingen modellkall fra dette dashboardet.</p>
+    </div>
+    <div class="connection-panel">
+      <span id="connection" class="connection pending"><span class="connection-dot"></span>Kobler til …</span>
+      <button id="refresh" class="secondary-button" type="button">Oppdater nå</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary" aria-label="Oppsummering">
+      <article><span id="count-needs">0</span><small>Trenger deg</small></article>
+      <article><span id="count-running">0</span><small>Under arbeid</small></article>
+      <article><span id="count-blocked">0</span><small>Blokkert</small></article>
+      <article><span id="count-done">0</span><small>Ferdig</small></article>
+    </section>
+
+    <div id="errors" class="errors" hidden></div>
+    <div id="empty" class="empty-state">
+      <h2>Ingen features ennå</h2>
+      <p>Start i OpenCode med:</p>
+      <code>/factory new Beskriv den første featuren</code>
+    </div>
+
+    <div class="workspace">
+      <section class="board" aria-label="Features">
+        <section id="group-needs" class="feature-group" hidden>
+          <div class="group-heading"><h2>Trenger deg</h2><span id="label-needs">0</span></div>
+          <div id="cards-needs" class="cards"></div>
+        </section>
+        <section id="group-running" class="feature-group" hidden>
+          <div class="group-heading"><h2>Under arbeid</h2><span id="label-running">0</span></div>
+          <div id="cards-running" class="cards"></div>
+        </section>
+        <section id="group-blocked" class="feature-group" hidden>
+          <div class="group-heading"><h2>Blokkert</h2><span id="label-blocked">0</span></div>
+          <div id="cards-blocked" class="cards"></div>
+        </section>
+        <section id="group-done" class="feature-group" hidden>
+          <div class="group-heading"><h2>Ferdig</h2><span id="label-done">0</span></div>
+          <div id="cards-done" class="cards"></div>
+        </section>
+      </section>
+
+      <aside id="detail" class="detail" aria-live="polite" hidden>
+        <div class="detail-heading">
+          <div><p id="detail-id" class="eyebrow"></p><h2 id="detail-title"></h2></div>
+          <button id="close-detail" class="icon-button" type="button" aria-label="Lukk detaljer">×</button>
+        </div>
+        <div id="detail-status" class="status-badge"></div>
+        <p id="detail-summary" class="detail-summary"></p>
+        <dl class="metadata">
+          <div><dt>Nåværende rolle</dt><dd id="detail-role"></dd></div>
+          <div><dt>Oppdatert</dt><dd id="detail-updated"></dd></div>
+          <div><dt>Verifisering</dt><dd id="detail-tests"></dd></div>
+          <div><dt>Review</dt><dd id="detail-review"></dd></div>
+        </dl>
+        <div id="detail-blocker" class="blocker" hidden></div>
+        <section id="approval-help" class="approval-help" hidden>
+          <h3>Neste steg i OpenCode</h3>
+          <code id="approval-command"></code>
+          <p>For endringer: <code id="revision-command"></code></p>
+        </section>
+        <section class="artifact">
+          <h3>Feature og plan</h3>
+          <pre id="feature-artifact">Laster …</pre>
+        </section>
+        <section class="artifact">
+          <h3>Leveranserapport</h3>
+          <pre id="report-artifact">Laster …</pre>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer>Read-only dashboard · Server-Sent Events med polling-fallback · Kun 127.0.0.1</footer>
+</body>
+</html>
