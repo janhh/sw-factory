@@ -57,6 +57,8 @@ Installasjonen overskriver ikke prosjektets `AGENTS.md`, `README.md` eller en ev
 
 Hvis en fil som selve installasjonen administrerer allerede finnes med annet innhold, avbrytes hele installasjonen før det skrives nye filer. Dette beskytter eksisterende oppsett mot utilsiktet overskriving. Slå eventuelt sammen slike konflikter manuelt før du prøver igjen.
 
+Installasjon i selve `sw-factory`-kildemappen er blokkert. Hvis du ved en feil står der og kjører `python3 ../sw-factory/install.py .`, avbrytes skriptet før noe skrives. Gå først til det egentlige prosjektet og kjør kommandoen derfra.
+
 ## Feature-for-feature
 
 La oss anta at OpenCode oppretter ID `F001`.

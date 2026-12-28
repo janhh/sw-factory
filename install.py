@@ -55,6 +55,11 @@ def load_manifest(target: Path) -> dict:
 def install(target: Path, source_root: Path, upgrade: bool = False) -> dict[str, list[str]]:
     source_root = source_root.resolve()
     target = target.resolve()
+    if target == source_root:
+        raise InstallError(
+            "Refusing to install into the sw-factory source directory itself. "
+            "Change to the intended project directory before running the installer."
+        )
     if target.exists() and not target.is_dir():
         raise InstallError(f"Target is not a directory: {target}")
     if (target / MANIFEST).exists() and not upgrade:

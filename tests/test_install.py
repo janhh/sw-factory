@@ -45,6 +45,14 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["features"][0]["id"], "F001")
 
+    def test_self_install_is_rejected_before_any_write(self) -> None:
+        source = Path(self.temporary.name) / "sw-factory"
+        source.mkdir()
+        with self.assertRaisesRegex(InstallError, "source directory itself"):
+            install(source / ".", source)
+        self.assertFalse((source / ".factory").exists())
+        self.assertFalse((source / ".opencode").exists())
+
     def test_preflight_conflict_does_not_partially_install(self) -> None:
         conflict = self.target / ".opencode/agents/factory.md"
         conflict.parent.mkdir(parents=True)
