@@ -222,6 +222,20 @@ Oppgraderingen:
 
 Administrerte filer som er tilpasset lokalt, kan bli overskrevet. Ta diff/commit før oppgradering slik at tilpasninger kan slås sammen kontrollert.
 
+## Feature branches og HEAD
+
+Fabrikken oppretter eller bytter ikke branches automatisk. Den arbeider i aktiv worktree og på den branchen som er utsjekket når du starter en feature. Den velger heller ikke en annen base-commit, og gjør ikke automatisk pull, rebase eller merge.
+
+**Riktig branch, HEAD og arbeidstreet er utviklerens ansvar.** Kontroller dette før `/factory new`, og ha helst et rent arbeidstreet eller god oversikt over eksisterende endringer. Opprett selv en feature branch fra ønsket HEAD dersom du vil bruke det:
+
+```bash
+git status
+git log -1 --oneline
+git switch -c feature/csv-export
+```
+
+Eventuelle commits havner på aktiv branch. Plan- og sluttgodkjenning bytter ikke branch, så kontroller branch og diff før du godkjenner eller committer.
+
 ## Git og sikkerhet
 
 - `git push`, `sudo` og `rm -rf` er blokkert i det medfølgende oppsettet.
