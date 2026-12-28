@@ -79,6 +79,23 @@ class InstallTests(unittest.TestCase):
         with self.assertRaises(InstallError):
             install(self.target, SOURCE_ROOT)
 
+    def test_only_dedicated_temp_area_has_external_read_write_exemption(self) -> None:
+        config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
+        permissions = config["permissions"]
+        temporary_rules = [rule for rule in permissions if rule["resource"] == "/tmp/opencode/*"]
+        self.assertEqual(
+            {(rule["action"], rule["effect"]) for rule in temporary_rules},
+            {("external_directory", "allow"), ("read", "allow"), ("edit", "allow")},
+        )
+        self.assertFalse(any(rule["resource"] in {"/tmp", "/tmp/*"} for rule in permissions))
+        temporary_read = next(rule for rule in temporary_rules if rule["action"] == "read")
+        env_deny = next(
+            rule
+            for rule in permissions
+            if rule["action"] == "read" and rule["resource"] == "*.env" and rule["effect"] == "deny"
+        )
+        self.assertGreater(permissions.index(env_deny), permissions.index(temporary_read))
+
     def test_all_templates_have_content_and_config_is_json(self) -> None:
         config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
         self.assertEqual(config["default_agent"], "factory")

@@ -226,7 +226,9 @@ Administrerte filer som er tilpasset lokalt, kan bli overskrevet. Ta diff/commit
 
 - `git push`, `sudo` og `rm -rf` er blokkert i det medfølgende oppsettet.
 - `.env`-filer er blokkert for lesing; `.env.example` er tillatt.
-- Tilgang utenfor prosjektkatalogen spør om godkjenning.
+- Tilgang utenfor prosjektkatalogen spør om godkjenning, med ett smalt unntak: `/tmp/opencode/` er tillatt for midlertidige verifiseringsfiler.
+- Kun det dedikerte `/tmp/opencode/`-området får unntak for ekstern katalog, lesing og skriving. Den delte `/tmp`-roten og alle andre eksterne områder er fortsatt godkjenningsstyrt. Ikke følg ukjente symlenker eller legg hemmeligheter i midlertidige filer.
+- Shell-regler er ikke åpnet av midlertidsunntaket. Et prosjekt med `shell: * -> ask` kan derfor fortsatt be om godkjenning for selve testkommandoen, men ikke i tillegg for katalogtilgangen.
 - Målprosjektets øvrige OpenCode-tillatelser gjelder fortsatt. Et prosjekt kan derfor be om godkjenning for tester, redigeringer eller Git-kommandoer selv om fabrikken kjører automatisk mellom menneskeportene.
 - Fabrikken pusher, deployer eller endrer aldri remotes.
 - Den committer ikke automatisk med mindre prosjektets egne regler uttrykkelig krever det og tillatelsene godkjenner det.

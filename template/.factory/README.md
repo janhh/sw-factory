@@ -37,6 +37,10 @@ python3 .factory/tools/factory.py dashboard
 
 Dashboardet er read-only og oppdateres med Server-Sent Events. Ingen agent eller modell kjøres mens du ser på det. Stopp serveren med Ctrl+C.
 
+## Midlertidige verifiseringsfiler
+
+Bruk kun `/tmp/opencode/` for midlertidige filer. Dette området har unntak fra eksternkatalog- og lese/skrivegodkjenning. Resten av `/tmp` og andre områder utenfor repoet krever fortsatt godkjenning. Prosjektets shell-regler gjelder fortsatt for testkommandoer. Ikke legg hemmeligheter her eller følg ukjente symlenker.
+
 ## Filer
 
 - `features/Fxxx-.../feature.md`: forespørsel, omfang, akseptkriterier og plan.

@@ -49,6 +49,8 @@ All commands return JSON. Treat a non-zero exit or an error field as a failed st
 
 - Never push, publish, deploy, or change remotes.
 - Do not edit .env files or read secrets. Do not install dependencies without the host project's permission rules and user approval.
+- Put disposable verification files only in the dedicated /tmp/opencode/ area. Do not use the shared /tmp root, follow untrusted symlinks, or place secrets there. Other external directories still require approval.
+- Shell permissions still apply to verification commands; the temporary-directory exception only removes directory/read/write approvals.
 - Do not modify factory tools, OpenCode definitions, or workflow state to make a feature pass.
 - Do not commit automatically unless the host project explicitly requires it and its permissions allow it. Never include unrelated changes.
 - The dashboard is read-only. It does not approve work or start model calls.
