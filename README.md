@@ -7,7 +7,8 @@ Målet er kontrollerbar automasjon med lavt tokenforbruk – ikke en uovervåket
 ## Funksjoner
 
 - Fire OpenCode-roller med ulike Ollama-modeller og avgrensede tillatelser.
-- To menneskelige porter: plangodkjenning og sluttgodkjenning.
+- Prosjekteide verifiseringsprofiler med en lokal runner og hash-basert tillitsgodkjenning.
+- To faste menneskelige porter for plan og leveranse, samt en egen tillitsport ved nye eller endrede verifiseringsprofiler.
 - Deterministisk statusmaskin med kontrollerte overganger og maksimalt to automatiske reparasjonsrunder.
 - Korte feature-planer og leveranserapporter på engelsk; brukerveiledning og svar på norsk.
 - Read-only dashboard med sanntidsoppdateringer via Server-Sent Events og polling-fallback.
@@ -84,6 +85,8 @@ Når planen godkjennes, sender fabrikken arbeidet til `builder`, registrerer fak
 
 - Ved PASS stopper fabrikken ved `awaiting_final_approval`.
 - Ved FAIL går konkrete funn tilbake til builder, helst i samme agentsesjon.
+- En godkjent og uendret verifiseringsprofil kjøres gjennom runneren uten en egen shell-forespørsel.
+- En ny eller endret profil stopper ved `awaiting_verification_trust` uten å starte scriptet. Brukeren kan velge tillit, enkeltkommandoer eller blokkering.
 - Etter to automatiske reparasjonsrunder blokkeres featuren i stedet for å bruke flere tokens på en løkke.
 
 ### 3. Godkjenn eller be om endringer
@@ -114,6 +117,72 @@ For rå status uten noe modellkall kan du også bruke terminalen:
 python3 .factory/tools/factory.py list
 python3 .factory/tools/factory.py show F001
 ```
+
+## Verifiseringsprofiler og lokal runner
+
+Et målprosjekt kan eie gjenbrukbare kontrollscripts og profiler. Fabrikken installerer den generelle runneren, men oppretter eller overskriver ikke prosjektets valideringslogikk.
+
+```text
+verification/
+├── profiles.json
+└── scripts/
+    └── static.py
+```
+
+En profil har en fast kommando uten vilkårlige builder-argumenter. `files` må omfatte hovedscript og alle lokale helper-moduler som inngår i den kjørbare verktøykoden:
+
+```json
+{
+  "schema_version": 1,
+  "profiles": {
+    "static": {
+      "description": "Static project checks",
+      "command": ["python3", "verification/scripts/static.py"],
+      "files": ["verification/scripts/static.py"],
+      "timeout_seconds": 120
+    }
+  }
+}
+```
+
+Profilnavn bruker små bokstaver, tall og bindestrek. Filstier må være kanoniske, relative og uten symlinker. Kommandoen kjøres som et argumentarray, ikke gjennom `shell=True`, og må referere minst én av de hashede scriptfilene. Rotfiler i kommandoen må også stå i `files`. Inline-kjøring (`-c`/`-e`), modul-lastere (`-m` og tilsvarende) og absolute script-operander avvises.
+
+Planner dokumenterer valideringen i `feature.md` og lager en maskinlesbar `verification.json` i samme feature-katalog:
+
+```json
+{
+  "schema_version": 1,
+  "profiles": [
+    { "name": "static", "action": "use" }
+  ]
+}
+```
+
+`action` er `use` for en eksisterende profil eller `create_or_update` når planen også omfatter endring av prosjektets profil/script. Plangodkjenning validerer at hver `use`-profil finnes og at hash-grunnlaget kan leses, men godkjenner ikke hashen til script som ennå ikke er laget. `create_or_update` kan derfor brukes for en profil som skal opprettes. Eldre features uten filen har ingen automatisk profilkjøring.
+
+Builder kjører bare den smale runner-kommandoen:
+
+```bash
+python3 .factory/tools/verify.py F001 static
+```
+
+Runneren kontrollerer status, godkjent planomfang, profil og en SHA-256-hash av profildefinisjon og oppgitte filer. Den returnerer JSON med blant annet `passed`, `failed`, `timeout`, `error`, `trust_required`, `trust_rejected` eller `not_in_plan`. Policy-resultater er ikke testresultater. Standard output og standard error tømmes kontinuerlig med et fast tak på lagret output. På POSIX kjøres profilen i egen prosessgruppe; gjenværende prosessbarn avsluttes ved timeout, normal avslutning og avbrudd i runneren.
+
+Ved `trust_required` registrerer factory den konkrete forespørselen og stopper uten å starte scriptet. Brukeren velger deretter:
+
+```text
+/factory verification F001 trust
+/factory verification F001 guarded
+/factory verification F001 block
+```
+
+- `trust` lagrer hashen lokalt og fortsetter builder gjennom runneren.
+- `guarded` lagrer ikke tillit. Builder bruker direkte kontrollkommandoer med vanlige shell-godkjenninger.
+- `block` stopper arbeidet uten å kjøre profilen.
+
+Tillitsdatabasen ligger i `.factory/local/verification-approvals.json`, er Git-ignorert og kan ikke redigeres av builder. Avslag registreres per feature slik at samme versjon ikke løkke-spør i den featuren. Et slikt avslag har presedens selv om en annen feature senere stoler på samme versjon; bare eksplisitt omgjøring i den avslåtte featuren fjerner avslaget. En endret profil eller en endret verktøyfil får ny hash og krever ny tillit før automatisk kjøring. `guarded` og `block` kan fortsatt brukes hvis filen endres eller forsvinner mens forespørselen venter.
+
+**Runneren er ikke en sandkasse.** Et lokalt godkjent script har den kjørende brukerens rettigheter. Hash-kontrollen binder godkjenningen til bestemt innhold; den gjør ikke skadelig kode trygg. `shell: * → ask` bør derfor beholdes for alle direkte kommandoer.
 
 ## Dashboard
 
@@ -187,6 +256,7 @@ Et Pro-abonnement endrer ikke behovet for disse tiltakene: færre unødvendige s
 └── commands/factory/
     ├── new.md
     ├── approve.md
+    ├── verification.md
     ├── revise.md
     ├── resume.md
     └── status.md
@@ -195,16 +265,19 @@ Et Pro-abonnement endrer ikke behovet for disse tiltakene: færre unødvendige s
 ├── FACTORY.md
 ├── config.json
 ├── install.json
+├── local/verification-approvals.json  # Lokal tillit, ignorert av Git
 ├── tools/
 └── features/
     └── F001-example/
-        ├── feature.md       # Kan versjonshåndteres
-        ├── report.md        # Kan versjonshåndteres
-        ├── state.json       # Lokal, ignorert av Git
-        └── events.jsonl     # Lokal, ignorert av Git
+        ├── feature.md        # Kan versjonshåndteres
+        ├── verification.json # Godkjent profilomfang, kan versjonshåndteres
+        ├── report.md         # Kan versjonshåndteres
+        ├── state.json        # Lokal, ignorert av Git
+        └── events.jsonl      # Lokal, ignorert av Git
+verification/                  # Prosjekteide profiler/scripts, ikke fabrikkadministrert
 ```
 
-`feature.md` og `report.md` er de varige, lesbare artefaktene. `state.json` og `events.jsonl` er lokal kjøretilstand og skal ikke redigeres manuelt. Bruk fabrikkens CLI slik at overganger og hendelser forblir konsistente.
+`feature.md`, `verification.json` og `report.md` er de varige, lesbare feature-artefaktene. `state.json` og `events.jsonl` er lokal kjøretilstand og skal ikke redigeres manuelt. Bruk fabrikkens CLI slik at overganger og hendelser forblir konsistente. Prosjekteide filer under `verification/` og lokal profiltillit under `.factory/local/` berøres ikke av fabrikkoppgraderinger.
 
 ## Oppgradering
 
@@ -218,7 +291,7 @@ Oppgraderingen:
 
 - oppdaterer administrerte OpenCode-filer, dokumentasjon og Python-verktøy;
 - bevarer `.factory/config.json`;
-- berører ikke `.factory/features/`;
+- berører ikke `.factory/features/`, `.factory/local/` eller prosjektets `verification/`;
 - berører ikke prosjektets `AGENTS.md` eller kildekode;
 - sletter ikke gamle eller ukjente prosjektfiler.
 
@@ -245,7 +318,9 @@ Eventuelle commits havner på aktiv branch. Plan- og sluttgodkjenning bytter ikk
 - Tilgang utenfor prosjektkatalogen spør om godkjenning, med ett smalt unntak: `/tmp/opencode/` er tillatt for midlertidige verifiseringsfiler.
 - Kun det dedikerte `/tmp/opencode/`-området får unntak for ekstern katalog, lesing og skriving. Den delte `/tmp`-roten og alle andre eksterne områder er fortsatt godkjenningsstyrt. Ikke følg ukjente symlenker eller legg hemmeligheter i midlertidige filer.
 - Shell-regler er ikke åpnet av midlertidsunntaket. Et prosjekt med `shell: * -> ask` kan derfor fortsatt be om godkjenning for selve testkommandoen, men ikke i tillegg for katalogtilgangen.
-- Målprosjektets øvrige OpenCode-tillatelser gjelder fortsatt. Et prosjekt kan derfor be om godkjenning for tester, redigeringer eller Git-kommandoer selv om fabrikken kjører automatisk mellom menneskeportene.
+- Det medfølgende oppsettet har `shell: * → ask` som generell fallback. Builders egne regler beholder denne fallbacken og gir bare smale unntak for `verify.py`, `git status` og `git diff`.
+- Runneren godtar bare feature-ID og profilnavn; tillitsdatabasen og state-CLI-en er stengt for automatisk builder-bruk. Alternative interpreterstier og inline-kommandoer krever derfor vanlig menneskelig godkjenning.
+- Lokal hash-tillit er ikke Docker-isolasjon. Gjennomgå script og diff før `trust`.
 - Fabrikken pusher, deployer eller endrer aldri remotes.
 - Den committer ikke automatisk med mindre prosjektets egne regler uttrykkelig krever det og tillatelsene godkjenner det.
 
@@ -261,13 +336,14 @@ python3 -m compileall -q sw_factory install.py tests
 node --check sw_factory/static/dashboard.js  # Hvis Node er installert
 ```
 
-Testene dekker statusoverganger, begge godkjenningsporter, revisjon, reparasjonsgrense, installasjon, oppgradering, HTTP-API, read-only-håndheving og SSE.
+Testene dekker statusoverganger, plan- og sluttgodkjenning, profilhash og tillitsport, revisjon, reparasjonsgrense, lokal prosesskjøring, installasjon, oppgradering, HTTP-API, read-only-håndheving og SSE.
 
 ## Bevisste avgrensninger i første versjon
 
 - Ingen parallell implementering eller automatisk kø.
 - Ingen godkjenningsknapper eller andre skriveoperasjoner i dashboardet.
-- Ingen automatisk gjenopptak av modellarbeid mens fabrikken venter på deg.
+- Ingen automatisk gjenopptak av modellarbeid mens fabrikken venter på deg; din beslutningskommando fortsetter arbeidet.
+- Ingen container- eller nettverksisolasjon for lokale verifiseringsprofiler.
 - Ingen tokenregnskap per feature ennå.
 - Ingen automatisk commit, push eller deploy.
 

@@ -18,8 +18,20 @@ permissions:
     resource: .opencode/*
     effect: deny
   - action: shell
+    resource: "*"
+    effect: ask
+  - action: shell
+    resource: git status *
+    effect: allow
+  - action: shell
+    resource: git diff *
+    effect: allow
+  - action: shell
     resource: python3 .factory/tools/factory.py *
     effect: deny
+  - action: shell
+    resource: python3 .factory/tools/verify.py *
+    effect: allow
   - action: shell
     resource: git push *
     effect: deny
@@ -28,6 +40,10 @@ permissions:
 Implement only the approved feature and its acceptance criteria. Read AGENTS.md, the assigned feature.md, and targeted source files. Respect existing architecture and unrelated user changes.
 
 Make small, maintainable changes. Run the most relevant existing tests and checks; do not install new dependencies or add a broad test framework without approval. If a check fails, make a focused fix within this task. Do not change factory artifacts or workflow state, and do not commit or push unless explicitly instructed by the orchestrator under host-project rules.
+
+Read the approved verification.json beside feature.md. Use `python3 .factory/tools/verify.py <feature-id> <profile>` for every listed verification profile. Create or update project-owned files under verification/ only when the approved scope marks that profile create_or_update. Never edit .factory/local/verification-approvals.json or bypass the runner to obtain automatic execution.
+
+The runner returns structured JSON. On trust_required, stop using that profile and report its profile, hash, and reason to the orchestrator. On trust_rejected, do not retry it. On not_in_plan, report the scope mismatch. A direct command fallback requires an explicit guarded decision from the user and retains normal shell approvals. Treat passed, failed, timeout, and error as distinct actual outcomes.
 
 Return a compact English report with exactly these sections:
 

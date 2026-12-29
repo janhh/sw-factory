@@ -48,6 +48,19 @@ def build_parser(default_root: Path) -> argparse.ArgumentParser:
     revise.add_argument("feature_id")
     revise.add_argument("--feedback", required=True)
 
+    verification_request = commands.add_parser(
+        "verification-request", help="Pause for trust in an exact verification profile version."
+    )
+    verification_request.add_argument("feature_id")
+    verification_request.add_argument("profile")
+    verification_request.add_argument("--hash", required=True, dest="expected_hash")
+
+    verification_resolve = commands.add_parser(
+        "verification-resolve", help="Apply the user's verification trust decision."
+    )
+    verification_resolve.add_argument("feature_id")
+    verification_resolve.add_argument("decision", choices=["trust", "guarded", "block"])
+
     repair = commands.add_parser("repair", help="Return verification/review findings to the builder.")
     repair.add_argument("feature_id")
     repair.add_argument("--summary", required=True)
@@ -97,6 +110,14 @@ def main(argv: Sequence[str] | None = None, project_root: Path | None = None) ->
             emit(store.approve(arguments.feature_id, arguments.decision))
         elif arguments.command == "revise":
             emit(store.revise(arguments.feature_id, arguments.feedback))
+        elif arguments.command == "verification-request":
+            emit(
+                store.request_verification_trust(
+                    arguments.feature_id, arguments.profile, arguments.expected_hash
+                )
+            )
+        elif arguments.command == "verification-resolve":
+            emit(store.resolve_verification_trust(arguments.feature_id, arguments.decision))
         elif arguments.command == "repair":
             emit(store.repair(arguments.feature_id, arguments.summary, arguments.review_summary))
         elif arguments.command == "block":

@@ -59,6 +59,16 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(context.exception.code, 404)
         self.assertEqual(self.store.get("F001")["status"], "planning")
 
+    def test_verification_trust_is_a_needs_you_gate_with_separate_commands(self) -> None:
+        source_root = Path(__file__).resolve().parents[1]
+        script = (source_root / "sw_factory/static/dashboard.js").read_text(encoding="utf-8")
+        page = (source_root / "sw_factory/static/index.html").read_text(encoding="utf-8")
+        self.assertIn('awaiting_verification_trust: "Verifisering venter på tillit"', script)
+        self.assertIn('`/factory verification ${feature.id} trust`', script)
+        self.assertIn('`/factory verification ${feature.id} guarded`', script)
+        self.assertIn('groups.needs.includes(feature.status)', script)
+        self.assertIn("detail-verification-profile", page)
+
     def read_event(self, response) -> tuple[str | None, dict]:
         event_name = None
         for _ in range(20):

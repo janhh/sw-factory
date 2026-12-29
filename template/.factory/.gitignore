@@ -1,5 +1,6 @@
 # Runtime state is local; feature specifications and reports remain trackable.
 features/*/state.json
 features/*/events.jsonl
+local/verification-approvals.json
 tools/**/__pycache__/
 tools/**/*.py[cod]

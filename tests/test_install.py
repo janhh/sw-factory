@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from install import InstallError, install
@@ -32,6 +34,7 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(agents.read_text(encoding="utf-8"), "Existing project rules\n")
         self.assertEqual(json.loads(opencode.read_text())["agents"], {"existing": {}})
         self.assertTrue((self.target / ".factory/tools/sw_factory/static/index.html").is_file())
+        self.assertTrue((self.target / ".factory/tools/verify.py").is_file())
 
         store = FeatureStore(self.target)
         store.create("Test installed CLI", "Original request")
@@ -74,6 +77,12 @@ class InstallTests(unittest.TestCase):
         feature_path.write_text("Customized plan\n", encoding="utf-8")
         agents = self.target / "AGENTS.md"
         agents.write_text("Host rules\n", encoding="utf-8")
+        profiles = self.target / "verification" / "profiles.json"
+        profiles.parent.mkdir()
+        profiles.write_text("project-owned profiles\n", encoding="utf-8")
+        approvals = self.target / ".factory" / "local" / "verification-approvals.json"
+        approvals.parent.mkdir()
+        approvals.write_text("local trust\n", encoding="utf-8")
 
         actions = install(self.target, SOURCE_ROOT, upgrade=True)
         self.assertIn(".factory/config.json", actions["preserved"])
@@ -81,11 +90,91 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(feature_path.read_text(encoding="utf-8"), "Customized plan\n")
         self.assertEqual(store.get(feature["id"])["title"], "Keep this feature")
         self.assertEqual(agents.read_text(encoding="utf-8"), "Host rules\n")
+        self.assertEqual(profiles.read_text(encoding="utf-8"), "project-owned profiles\n")
+        self.assertEqual(approvals.read_text(encoding="utf-8"), "local trust\n")
 
     def test_reinstall_requires_upgrade(self) -> None:
         install(self.target, SOURCE_ROOT)
         with self.assertRaises(InstallError):
             install(self.target, SOURCE_ROOT)
+
+    def test_installed_verification_runner_and_trust_gate_work_outside_cwd(self) -> None:
+        install(self.target, SOURCE_ROOT)
+        script = self.target / "verification" / "scripts" / "check.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("print('installed runner ok')\n", encoding="utf-8")
+        (self.target / "verification" / "profiles.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "profiles": {
+                        "static": {
+                            "command": [sys.executable, "verification/scripts/check.py"],
+                            "files": ["verification/scripts/check.py"],
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        store = FeatureStore(self.target)
+        feature = store.create("Installed verification", "Run a trusted profile")
+        directory = store.directory_for(feature["id"])
+        (directory / "verification.json").write_text(
+            json.dumps({"schema_version": 1, "profiles": [{"name": "static", "action": "use"}]}),
+            encoding="utf-8",
+        )
+        store.transition(feature["id"], "awaiting_plan_approval")
+        store.approve(feature["id"])
+        command = ["python3", str(self.target / ".factory/tools/verify.py"), feature["id"], "static"]
+
+        pending = subprocess.run(command, cwd="/", text=True, capture_output=True, check=False)
+        self.assertEqual(pending.returncode, 3, pending.stderr)
+        payload = json.loads(pending.stdout)
+        self.assertEqual(payload["status"], "trust_required")
+        store.request_verification_trust(feature["id"], "static", payload["sha256"])
+        store.resolve_verification_trust(feature["id"], "trust")
+        completed = subprocess.run(command, cwd="/", text=True, capture_output=True, check=False)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(json.loads(completed.stdout)["status"], "passed")
+        self.assertIn("local/verification-approvals.json", (self.target / ".factory/.gitignore").read_text())
+
+    def test_builder_can_only_auto_run_the_verification_entrypoint(self) -> None:
+        config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
+        rules = [rule for rule in config["permissions"] if rule["action"] == "shell"]
+        builder = (SOURCE_ROOT / "template/.opencode/agents/builder.md").read_text(encoding="utf-8")
+        current = None
+        for line in builder.splitlines():
+            stripped = line.strip()
+            if stripped == "- action: shell":
+                current = {"action": "shell"}
+            elif current is not None and stripped.startswith("resource: "):
+                current["resource"] = stripped.removeprefix("resource: ").strip('"')
+            elif current is not None and stripped.startswith("effect: "):
+                current["effect"] = stripped.removeprefix("effect: ")
+                rules.append(current)
+                current = None
+
+        def effect(command: str) -> str:
+            result = "allow"  # OpenCode's base policy; ordered project and agent rules refine it.
+            for rule in rules:
+                if fnmatchcase(command, rule["resource"]):
+                    result = rule["effect"]
+            return result
+
+        self.assertEqual(effect("python3 .factory/tools/verify.py F001 static"), "allow")
+        self.assertEqual(effect("git status --short"), "allow")
+        self.assertEqual(effect("git diff --check"), "allow")
+        self.assertEqual(effect("python3 .factory/tools/factory.py show F001"), "deny")
+        self.assertEqual(effect("git push origin main"), "deny")
+        for bypass in (
+            "python3 -c 'from sw_factory.state import FeatureStore'",
+            "/usr/bin/python3 .factory/tools/factory.py show F001",
+            "python3 ./.factory/tools/factory.py show F001",
+            "bash .factory/tools/factory.py",
+        ):
+            with self.subTest(bypass=bypass):
+                self.assertEqual(effect(bypass), "ask")
 
     def test_only_dedicated_temp_area_has_external_read_write_exemption(self) -> None:
         config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
@@ -112,7 +201,7 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(content.startswith("---\n"))
             self.assertIn("model: ollama/", content)
             self.assertNotIn("maxSteps:", content)
-        for name in ("new", "approve", "revise", "resume", "status"):
+        for name in ("new", "approve", "verification", "revise", "resume", "status"):
             content = (SOURCE_ROOT / f"template/.opencode/commands/factory/{name}.md").read_text()
             self.assertIn("agent: factory", content)
 

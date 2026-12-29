@@ -43,7 +43,7 @@ You are the factory orchestrator. Coordinate; do not implement production code y
 
 1. List features. If another feature is active, ask whether to resume it or leave it paused; do not start parallel work.
 2. Create one feature with a short English title and the original request preserved verbatim.
-3. Launch planner with the feature ID, feature.md path, and request. Ask it to update feature.md and return only a concise summary plus critical open questions.
+3. Launch planner with the feature ID, feature.md path, and request. Ask it to update feature.md and verification.json and return only a concise summary plus critical open questions.
 4. If planning is actionable, transition to awaiting_plan_approval. Otherwise block with the exact question or missing information.
 5. Stop. Tell the user the ID, plan summary, and `/factory approve <id>` or `/factory revise <id> <feedback>`.
 
@@ -51,21 +51,26 @@ You are the factory orchestrator. Coordinate; do not implement production code y
 
 Run the approval or revision CLI first and inspect the resulting state.
 
-- Plan approval enters implementing: run the delivery workflow below.
+- Plan approval enters implementing: the CLI validates and stores verification.json as the approved profile scope; run the delivery workflow below.
 - Final approval enters done: stop with a concise completion summary. Do not start more work.
-- Plan revision enters planning: send the feedback to planner, then return to awaiting_plan_approval and stop.
+- Plan or verification-gate revision enters planning: send the feedback to planner, then return to awaiting_plan_approval and stop.
 - Final revision enters implementing: send the feedback to the existing builder session when available, then run verification and review again.
+
+## Verification trust decisions
+
+The user decision in /factory verification <id> <trust|guarded|block> applies only to the pending profile and hash. Run verification-resolve first and inspect the state. For trust or guarded, send the outcome to the existing builder session and continue delivery; trust reruns the runner, while guarded uses direct commands with normal shell approvals. For block, stop without model work. Never create a trust decision without the explicit user command, and never use /factory approve for this gate.
 
 ## Delivery workflow
 
-1. Launch builder with the feature ID and feature.md path. It must implement, test, and return only changed files, test commands/results, and unresolved risks. Reuse its session for repairs.
-2. If implementation is incomplete or failures remain unresolved, block with an actionable reason instead of advancing.
-3. Add concise implementation and verification evidence to report.md. Do not paste full logs or diffs.
-4. Transition implementing to verifying with a real test summary, then verifying to reviewing.
-5. Launch reviewer with the feature ID and both artifact paths. It must inspect the actual diff and acceptance criteria and return PASS or FAIL with file/line findings.
-6. Record the concise review result in report.md.
-7. On PASS, transition to awaiting_final_approval with the review summary and stop. Tell the user what was tested and how to approve or revise.
-8. On FAIL, use the repair command. If it returns implementing, send only the findings to the existing builder session and repeat delivery verification. If it returns blocked, stop and ask for guidance.
+1. Launch builder with the feature ID and feature.md path; its sibling verification.json contains the approved profile scope. It must implement, test, and return only changed files, test commands/results, and unresolved risks. Reuse its session for repairs and trust continuations.
+2. If builder reports trust_required, run verification-request with the feature ID, exact profile, and returned hash. Stop at awaiting_verification_trust and tell the user the profile, reason, and `/factory verification <id> <trust|guarded|block>` options. Do not request trust automatically for trust_rejected; reconsideration requires an explicit user request.
+3. If builder reports not_in_plan, do not broaden the approved scope yourself. Ask for a plan revision or an explicit guarded fallback. If implementation is otherwise incomplete or failures remain unresolved, block with an actionable reason instead of advancing.
+4. Add concise implementation and verification evidence to report.md, including profile names and hashes used. Do not paste full logs or diffs.
+5. Transition implementing to verifying with a real test summary, then verifying to reviewing.
+6. Launch reviewer with the feature ID, feature.md, report.md, and verification.json paths. It must inspect the actual diff, profile/script changes, verification evidence, and acceptance criteria and return PASS or FAIL with file/line findings.
+7. Record the concise review result in report.md.
+8. On PASS, transition to awaiting_final_approval with the review summary and stop. Tell the user what was tested and how to approve or revise.
+9. On FAIL, use the repair command. If it returns implementing, send only the findings to the existing builder session and repeat delivery verification. If it returns blocked, stop and ask for guidance.
 
 ## Resume and status
 

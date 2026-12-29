@@ -20,6 +20,7 @@ DEFAULT_ROLES = {
     "awaiting_plan_approval": "none",
     "implementing": "builder",
     "verifying": "builder",
+    "awaiting_verification_trust": "none",
     "reviewing": "reviewer",
     "awaiting_final_approval": "none",
     "done": "none",
@@ -113,7 +114,7 @@ _None recorded yet._
 
 ## Validation approach
 
-_To be completed by the planner._
+_To be completed by the planner; reusable runner profiles are also listed in sibling verification.json._
 """
 
 REPORT_TEMPLATE = """# Delivery report: {id}
@@ -242,6 +243,8 @@ class FeatureStore:
             "last_feedback": None,
             "resume_status": None,
             "resume_role": None,
+            "verification_scope": None,
+            "pending_verification": None,
             "revision_count": 0,
             "repair_count": 0,
             "feature_path": self._relative(directory / "feature.md"),
@@ -344,7 +347,7 @@ class FeatureStore:
         directory = self.directory_for(feature_id)
         state = self.get(feature_id)
         current = state["status"]
-        if target not in DEFAULT_ROLES or target == "blocked":
+        if target not in DEFAULT_ROLES or target in {"blocked", "awaiting_verification_trust"}:
             raise StateError(f"Unknown or restricted target status: {target}")
         if target not in TRANSITIONS.get(current, set()):
             raise StateError(f"Cannot transition {state['id']} from {current} to {target}.")
@@ -371,6 +374,18 @@ class FeatureStore:
         state = self.get(feature_id)
         current = state["status"]
         if current == "awaiting_plan_approval":
+            from .verification import describe_profile, load_verification_scope
+
+            scope_path = directory / "verification.json"
+            scope = (
+                load_verification_scope(scope_path)
+                if scope_path.exists()
+                else {"schema_version": 1, "profiles": []}
+            )
+            for entry in scope["profiles"]:
+                if entry["action"] == "use":
+                    describe_profile(self.root, entry["name"])
+            state["verification_scope"] = scope
             target = "implementing"
             summary = "Plan approved; implementation is ready to start."
             decision_text = "Plan approved."
@@ -398,7 +413,7 @@ class FeatureStore:
         directory = self.directory_for(feature_id)
         state = self.get(feature_id)
         current = state["status"]
-        if current == "awaiting_plan_approval":
+        if current in {"awaiting_plan_approval", "awaiting_verification_trust"}:
             target = "planning"
         elif current == "awaiting_final_approval":
             target = "implementing"
@@ -409,9 +424,115 @@ class FeatureStore:
         state["current_role"] = DEFAULT_ROLES[target]
         state["summary"] = "Revision requested; see the latest human decision."
         state["last_feedback"] = feedback
+        state["pending_verification"] = None
+        if target == "planning":
+            state["verification_scope"] = None
         state["revision_count"] = int(state.get("revision_count", 0)) + 1
         self._append_decision(directory, f"Revision requested: {feedback}")
         return self._save(directory, state, "revision_requested", current, feedback)
+
+    def request_verification_trust(
+        self, feature_id: str, profile_name: str, expected_hash: str
+    ) -> dict[str, Any]:
+        """Pause builder for a human decision about one exact profile version."""
+
+        from .verification import VerificationTrust, describe_profile, profile_action
+
+        directory = self.directory_for(feature_id)
+        state = self.get(feature_id)
+        current = state["status"]
+        if current not in {"implementing", "verifying"}:
+            raise StateError(f"{state['id']} cannot request verification trust while in status {current}.")
+        descriptor = describe_profile(self.root, profile_name)
+        if profile_action(state, descriptor["profile"]) is None:
+            raise StateError(f"Verification profile {descriptor['profile']} is not in the approved plan scope.")
+        if descriptor["sha256"] != expected_hash:
+            raise StateError("Verification profile content changed after the runner request; rerun verify.py.")
+        trust_decision = VerificationTrust(self.root).decision(state["id"], descriptor)
+        if trust_decision["status"] == "trusted":
+            raise StateError(f"Verification profile {descriptor['profile']} is already trusted at this hash.")
+        reason = (
+            "reconsideration"
+            if trust_decision["status"] == "rejected"
+            else trust_decision["reason"]
+        )
+        state["pending_verification"] = {
+            "profile": descriptor["profile"],
+            "sha256": descriptor["sha256"],
+            "command": descriptor["command"],
+            "files": descriptor["files"],
+            "reason": reason,
+            "requested_at": utc_now(),
+            "resume_status": current,
+        }
+        state["status"] = "awaiting_verification_trust"
+        state["current_role"] = None
+        state["summary"] = (
+            f"Verification profile {descriptor['profile']} requires a trust decision "
+            f"for SHA-256 {descriptor['sha256']}."
+        )
+        return self._save(directory, state, "verification_trust_requested", current, state["summary"])
+
+    def resolve_verification_trust(self, feature_id: str, decision: str) -> dict[str, Any]:
+        """Apply a human trust, guarded fallback, or block decision."""
+
+        from .verification import VerificationTrust, describe_profile
+
+        if decision not in {"trust", "guarded", "block"}:
+            raise StateError("Verification decision must be trust, guarded, or block.")
+        directory = self.directory_for(feature_id)
+        state = self.get(feature_id)
+        current = state["status"]
+        if current != "awaiting_verification_trust":
+            raise StateError(f"{state['id']} is not waiting for verification trust.")
+        pending = state.get("pending_verification")
+        if not isinstance(pending, dict):
+            raise StateError(f"{state['id']} has no pending verification request.")
+        target = pending.get("resume_status")
+        if target not in {"implementing", "verifying"}:
+            raise StateError("Pending verification request has no valid builder state to resume.")
+        trust = VerificationTrust(self.root)
+        name = pending.get("profile")
+        fingerprint = pending.get("sha256")
+        pending_descriptor = {"profile": name, "sha256": fingerprint}
+        if decision == "trust":
+            descriptor = describe_profile(self.root, name)
+            if descriptor["sha256"] != fingerprint:
+                raise StateError("Verification profile content changed while waiting; no trust was applied.")
+            trust.trust(descriptor, state["id"])
+            state["status"] = target
+            state["current_role"] = "builder"
+            state["summary"] = f"Verification profile {name} trusted; rerun it through verify.py."
+            event = "verification_trusted"
+            decision_text = f"Verification profile {name} trusted at SHA-256 {fingerprint}."
+        elif decision == "guarded":
+            trust.reject(state["id"], pending_descriptor, "guarded")
+            state["status"] = target
+            state["current_role"] = "builder"
+            state["summary"] = (
+                f"Automatic use of verification profile {name} rejected; "
+                "continue with direct commands and normal shell approvals."
+            )
+            event = "verification_guarded"
+            decision_text = f"Verification profile {name} rejected for automatic use; guarded commands selected."
+        else:
+            trust.reject(state["id"], pending_descriptor, "block")
+            state["status"] = "blocked"
+            state["current_role"] = None
+            state["resume_status"] = target
+            state["resume_role"] = "builder"
+            state["blocker"] = f"Verification profile {name} was not trusted; human guidance is required."
+            state["summary"] = state["blocker"]
+            event = "verification_blocked"
+            decision_text = f"Verification profile {name} rejected; feature blocked."
+
+        if decision != "block":
+            state["blocker"] = None
+            state["resume_status"] = None
+            state["resume_role"] = None
+        state["pending_verification"] = None
+        self._append_decision(directory, decision_text)
+        return self._save(directory, state, event, current, state["summary"])
 
     def repair(
         self,

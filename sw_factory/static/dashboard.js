@@ -5,6 +5,7 @@ const statusLabels = {
   awaiting_plan_approval: "Plan venter på godkjenning",
   implementing: "Implementeres",
   verifying: "Verifiseres",
+  awaiting_verification_trust: "Verifisering venter på tillit",
   reviewing: "Kvalitetssikres",
   awaiting_final_approval: "Resultat venter på godkjenning",
   done: "Ferdig",
@@ -19,7 +20,7 @@ const roleLabels = {
 };
 
 const groups = {
-  needs: ["awaiting_plan_approval", "awaiting_final_approval"],
+  needs: ["awaiting_plan_approval", "awaiting_verification_trust", "awaiting_final_approval"],
   running: ["planning", "implementing", "verifying", "reviewing"],
   blocked: ["blocked"],
   done: ["done"],
@@ -152,6 +153,13 @@ function showDetail(featureId) {
   document.getElementById("detail-updated").textContent = formatDate(feature.updated_at);
   document.getElementById("detail-tests").textContent = feature.test_summary || "Ikke registrert.";
   document.getElementById("detail-review").textContent = feature.review_summary || "Ikke registrert.";
+  const pendingVerification = feature.pending_verification;
+  const verificationRow = document.getElementById("detail-verification-profile-row");
+  verificationRow.hidden = !pendingVerification;
+  if (pendingVerification) {
+    document.getElementById("detail-verification-profile").textContent =
+      `${pendingVerification.profile} · ${pendingVerification.sha256} · ${pendingVerification.command.join(" ")}`;
+  }
   const blocker = document.getElementById("detail-blocker");
   blocker.hidden = !feature.blocker;
   blocker.textContent = feature.blocker || "";
@@ -159,8 +167,16 @@ function showDetail(featureId) {
   const needsApproval = groups.needs.includes(feature.status);
   document.getElementById("approval-help").hidden = !needsApproval;
   if (needsApproval) {
-    document.getElementById("approval-command").textContent = `/factory approve ${feature.id}`;
-    document.getElementById("revision-command").textContent = `/factory revise ${feature.id} <tilbakemelding>`;
+    const verificationTrust = feature.status === "awaiting_verification_trust";
+    document.getElementById("approval-command").textContent = verificationTrust
+      ? `/factory verification ${feature.id} trust`
+      : `/factory approve ${feature.id}`;
+    document.getElementById("alternative-label").textContent = verificationTrust
+      ? "Fortsett med enkeltgodkjenninger:"
+      : "For endringer:";
+    document.getElementById("revision-command").textContent = verificationTrust
+      ? `/factory verification ${feature.id} guarded`
+      : `/factory revise ${feature.id} <tilbakemelding>`;
   }
 }
 

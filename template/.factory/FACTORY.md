@@ -20,6 +20,9 @@ python3 .factory/tools/factory.py new --title "Short English title" --request "O
 python3 .factory/tools/factory.py transition F001 awaiting_plan_approval --summary "Plan is ready."
 python3 .factory/tools/factory.py approve F001 --decision "Optional note"
 python3 .factory/tools/factory.py revise F001 --feedback "Required changes"
+python3 .factory/tools/verify.py F001 static
+python3 .factory/tools/factory.py verification-request F001 static --hash "exact-runner-hash"
+python3 .factory/tools/factory.py verification-resolve F001 trust
 python3 .factory/tools/factory.py transition F001 verifying --test-summary "Tests and results"
 python3 .factory/tools/factory.py transition F001 reviewing --summary "Review is starting."
 python3 .factory/tools/factory.py transition F001 awaiting_final_approval --review-summary "PASS: concise reason"
@@ -34,13 +37,16 @@ All commands return JSON. Treat a non-zero exit or an error field as a failed st
 
 - Stop after planning at awaiting_plan_approval. Never self-approve a plan.
 - Stop after successful verification and review at awaiting_final_approval. Never self-approve delivery.
-- A /factory approve command is a user decision for the current gate only.
+- Stop at awaiting_verification_trust when a new or changed profile hash requires a human decision. Never self-approve profile trust.
+- A /factory approve command is a user decision for the current plan or delivery gate only.
+- A /factory verification command applies trust, guarded, or block only to the pending profile and hash. Trust resumes the runner; guarded uses direct commands with normal shell approvals; block stops work.
 - A /factory revise command returns to planning or implementation with the user's feedback.
 - Waiting states consume no model work. Give the user the feature ID and the next command.
 
 ## Evidence and failure handling
 
-- Record concrete test commands and outcomes. If no test exists, say exactly what was not run and how the change was checked.
+- Record concrete test commands and outcomes. For runner profiles, record the profile, exact hash, and actual passed, failed, timeout, or error outcome. trust_required, trust_rejected, and not_in_plan are policy outcomes, not test failures.
+- Planner owns feature.md and verification.json. Plan approval authorizes the listed profile scope, not trust in future script content. Builder alone uses verify.py; factory alone records trust decisions through the state CLI.
 - A review PASS requires no unresolved correctness, security, or acceptance-criteria findings.
 - Return review findings to the same builder session when available. At most two automatic repair rounds are allowed by default.
 - Block instead of looping, hiding failures, expanding scope, or guessing about a critical ambiguity.
@@ -50,7 +56,8 @@ All commands return JSON. Treat a non-zero exit or an error field as a failed st
 - Never push, publish, deploy, or change remotes.
 - Do not edit .env files or read secrets. Do not install dependencies without the host project's permission rules and user approval.
 - Put disposable verification files only in the dedicated /tmp/opencode/ area. Do not use the shared /tmp root, follow untrusted symlinks, or place secrets there. Other external directories still require approval.
-- Shell permissions still apply to verification commands; the temporary-directory exception only removes directory/read/write approvals.
-- Do not modify factory tools, OpenCode definitions, or workflow state to make a feature pass.
+- Shell permissions still apply to direct verification commands; the temporary-directory exception only removes directory/read/write approvals. Builder has shell * -> ask with narrow allow exceptions only for verify.py, git status, and git diff. The verifier does not allow arbitrary commands or profile arguments.
+- The local verification runner is not a sandbox. A trusted script has the current user's process and filesystem authority. Hash approval detects content changes; it does not make unsafe code safe.
+- Do not modify factory tools, OpenCode definitions, workflow state, or local verification trust records to make a feature pass.
 - Do not commit automatically unless the host project explicitly requires it and its permissions allow it. Never include unrelated changes.
 - The dashboard is read-only. It does not approve work or start model calls.
