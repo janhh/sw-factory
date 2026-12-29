@@ -49,7 +49,7 @@ Prosjektet kan eie scripts og `verification/profiles.json`. Planner velger godkj
 python3 .factory/tools/verify.py F001 static
 ```
 
-En ny eller endret profil/scriptversjon krever menneskelig tillit før den kjøres:
+En ny eller endret profil/scriptversjon krever menneskelig tillit før den kjøres. Forespørselen viser profilbeskrivelse, `verification/profiles.json`, alle hashede script-/helper-stier, kommando, årsak og hash. Gjennomgå disse konkrete filene før `trust`:
 
 ```text
 /factory verification F001 trust

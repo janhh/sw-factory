@@ -88,6 +88,8 @@ class VerificationTests(unittest.TestCase):
 
         self.assertEqual(first["status"], "trust_required")
         self.assertEqual(first["reason"], "new_profile")
+        self.assertEqual(first["profile_path"], "verification/profiles.json")
+        self.assertEqual(first["files"], [script])
         self.assertEqual(len(first["sha256"]), 64)
         self.assertEqual(first["sha256"], second["sha256"])
         self.assertFalse((self.root / "ran.txt").exists())
@@ -104,6 +106,11 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(requested["status"], "awaiting_verification_trust")
         self.assertIsNone(requested["current_role"])
         self.assertEqual(requested["pending_verification"]["profile"], "static")
+        self.assertEqual(requested["pending_verification"]["description"], "Test verification")
+        self.assertEqual(requested["pending_verification"]["profile_path"], "verification/profiles.json")
+        self.assertEqual(requested["pending_verification"]["files"], [script])
+        self.assertEqual(requested["pending_verification"]["command"], [sys.executable, script])
+        self.assertIn(script, requested["summary"])
 
         resolved = self.store.resolve_verification_trust(feature_id, "trust")
         self.assertEqual(resolved["status"], "implementing")

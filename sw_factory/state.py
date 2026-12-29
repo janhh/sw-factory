@@ -458,6 +458,8 @@ class FeatureStore:
         )
         state["pending_verification"] = {
             "profile": descriptor["profile"],
+            "description": descriptor["description"],
+            "profile_path": descriptor["profile_path"],
             "sha256": descriptor["sha256"],
             "command": descriptor["command"],
             "files": descriptor["files"],
@@ -467,9 +469,10 @@ class FeatureStore:
         }
         state["status"] = "awaiting_verification_trust"
         state["current_role"] = None
+        description = descriptor["description"] or "No profile description provided."
         state["summary"] = (
-            f"Verification profile {descriptor['profile']} requires a trust decision "
-            f"for SHA-256 {descriptor['sha256']}."
+            f"Verification profile {descriptor['profile']} requires trust: {description} "
+            f"Review {descriptor['profile_path']} and hashed files: {', '.join(descriptor['files'])}."
         )
         return self._save(directory, state, "verification_trust_requested", current, state["summary"])
 

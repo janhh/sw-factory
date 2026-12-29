@@ -38,6 +38,7 @@ All commands return JSON. Treat a non-zero exit or an error field as a failed st
 - Stop after planning at awaiting_plan_approval. Never self-approve a plan.
 - Stop after successful verification and review at awaiting_final_approval. Never self-approve delivery.
 - Stop at awaiting_verification_trust when a new or changed profile hash requires a human decision. Never self-approve profile trust.
+- A verification trust request must show the profile description, verification/profiles.json, every hashed script/helper path, exact command, reason, and full hash. Ask the user to review those files before trust.
 - A /factory approve command is a user decision for the current plan or delivery gate only.
 - A /factory verification command applies trust, guarded, or block only to the pending profile and hash. Trust resumes the runner; guarded uses direct commands with normal shell approvals; block stops work.
 - A /factory revise command returns to planning or implementation with the user's feedback.

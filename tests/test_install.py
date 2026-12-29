@@ -176,6 +176,15 @@ class InstallTests(unittest.TestCase):
             with self.subTest(bypass=bypass):
                 self.assertEqual(effect(bypass), "ask")
 
+    def test_trust_prompt_requires_profile_and_file_context(self) -> None:
+        factory = (SOURCE_ROOT / "template/.opencode/agents/factory.md").read_text(encoding="utf-8")
+        builder = (SOURCE_ROOT / "template/.opencode/agents/builder.md").read_text(encoding="utf-8")
+        self.assertIn("profile name and description", factory)
+        self.assertIn("profile_path", factory)
+        self.assertIn("every hashed script/helper path", factory)
+        self.assertIn("review those files before trust", factory)
+        self.assertIn("description, profile_path, files, command, hash, and reason", builder)
+
     def test_only_dedicated_temp_area_has_external_read_write_exemption(self) -> None:
         config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
         permissions = config["permissions"]

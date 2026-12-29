@@ -168,7 +168,7 @@ python3 .factory/tools/verify.py F001 static
 
 Runneren kontrollerer status, godkjent planomfang, profil og en SHA-256-hash av profildefinisjon og oppgitte filer. Den returnerer JSON med blant annet `passed`, `failed`, `timeout`, `error`, `trust_required`, `trust_rejected` eller `not_in_plan`. Policy-resultater er ikke testresultater. Standard output og standard error tømmes kontinuerlig med et fast tak på lagret output. På POSIX kjøres profilen i egen prosessgruppe; gjenværende prosessbarn avsluttes ved timeout, normal avslutning og avbrudd i runneren.
 
-Ved `trust_required` registrerer factory den konkrete forespørselen og stopper uten å starte scriptet. Brukeren velger deretter:
+Ved `trust_required` registrerer factory den konkrete forespørselen og stopper uten å starte scriptet. Før avgjørelsen skal brukeren få profilens beskrivelse, `verification/profiles.json`, hver hashet script-/helper-sti, nøyaktig kommando, årsak og full hash. Dashboardet viser samme kontekst under feature-detaljene. Brukeren må gjennomgå disse filene før `trust`. Brukeren velger deretter:
 
 ```text
 /factory verification F001 trust

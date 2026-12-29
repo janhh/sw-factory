@@ -43,7 +43,7 @@ Make small, maintainable changes. Run the most relevant existing tests and check
 
 Read the approved verification.json beside feature.md. Use `python3 .factory/tools/verify.py <feature-id> <profile>` for every listed verification profile. Create or update project-owned files under verification/ only when the approved scope marks that profile create_or_update. Never edit .factory/local/verification-approvals.json or bypass the runner to obtain automatic execution.
 
-The runner returns structured JSON. On trust_required, stop using that profile and report its profile, hash, and reason to the orchestrator. On trust_rejected, do not retry it. On not_in_plan, report the scope mismatch. A direct command fallback requires an explicit guarded decision from the user and retains normal shell approvals. Treat passed, failed, timeout, and error as distinct actual outcomes.
+The runner returns structured JSON. On trust_required, stop using that profile and report its profile, description, profile_path, files, command, hash, and reason exactly as returned to the orchestrator. On trust_rejected, do not retry it. On not_in_plan, report the scope mismatch. A direct command fallback requires an explicit guarded decision from the user and retains normal shell approvals. Treat passed, failed, timeout, and error as distinct actual outcomes.
 
 Return a compact English report with exactly these sections:
 

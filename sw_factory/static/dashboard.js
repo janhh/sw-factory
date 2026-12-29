@@ -155,10 +155,23 @@ function showDetail(featureId) {
   document.getElementById("detail-review").textContent = feature.review_summary || "Ikke registrert.";
   const pendingVerification = feature.pending_verification;
   const verificationRow = document.getElementById("detail-verification-profile-row");
+  const verificationContextRow = document.getElementById("detail-verification-context-row");
   verificationRow.hidden = !pendingVerification;
+  verificationContextRow.hidden = !pendingVerification;
   if (pendingVerification) {
+    const description = pendingVerification.description ? ` — ${pendingVerification.description}` : "";
+    const files = Array.isArray(pendingVerification.files) ? pendingVerification.files : [];
+    const command = Array.isArray(pendingVerification.command) ? pendingVerification.command : [];
     document.getElementById("detail-verification-profile").textContent =
-      `${pendingVerification.profile} · ${pendingVerification.sha256} · ${pendingVerification.command.join(" ")}`;
+      `${pendingVerification.profile}${description}`;
+    document.getElementById("detail-verification-context").textContent = [
+      `Profilfil: ${pendingVerification.profile_path || "verification/profiles.json"}`,
+      "Hashede script- og helper-filer:",
+      ...files.map((file) => `- ${file}`),
+      `Kommando: ${command.join(" ")}`,
+      `Årsak: ${pendingVerification.reason}`,
+      `SHA-256: ${pendingVerification.sha256}`,
+    ].join("\n");
   }
   const blocker = document.getElementById("detail-blocker");
   blocker.hidden = !feature.blocker;

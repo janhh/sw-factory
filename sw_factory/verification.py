@@ -189,6 +189,7 @@ def describe_profile(project_root: Path | str, profile_name: str) -> dict[str, A
         fingerprint.update(b"\x00")
     return {
         "profile": name,
+        "profile_path": "verification/profiles.json",
         **normalized,
         "file_hashes": file_hashes,
         "sha256": fingerprint.hexdigest(),

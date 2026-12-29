@@ -88,6 +88,7 @@ main { padding: 1.6rem clamp(1rem, 4vw, 4rem) 3rem; }
 .metadata div { border-top: 1px solid var(--border); padding: .65rem 0; }
 .metadata dt { color: var(--muted); font-size: .72rem; margin-bottom: .2rem; }
 .metadata dd { margin: 0; font-size: .85rem; line-height: 1.45; overflow-wrap: anywhere; }
+.verification-context { white-space: pre-wrap; }
 .approval-help { background: #1c1a12; border: 1px solid #62502a; border-radius: .6rem; padding: .9rem; margin: 1rem 0; }
 .approval-help h3 { color: var(--warning); font-size: .85rem; }
 .approval-help p { color: var(--muted); font-size: .8rem; margin: .8rem 0 0; overflow-wrap: anywhere; }

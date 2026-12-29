@@ -67,7 +67,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('`/factory verification ${feature.id} trust`', script)
         self.assertIn('`/factory verification ${feature.id} guarded`', script)
         self.assertIn('groups.needs.includes(feature.status)', script)
+        self.assertIn("pendingVerification.profile_path", script)
+        self.assertIn("Hashede script- og helper-filer:", script)
+        self.assertIn("...files.map((file)", script)
         self.assertIn("detail-verification-profile", page)
+        self.assertIn("detail-verification-context", page)
 
     def read_event(self, response) -> tuple[str | None, dict]:
         event_name = None
