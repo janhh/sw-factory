@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "ollama/kimi-k3.1-pro:cloud",
+  "model": "ollama/glm-5.4:cloud",
   "default_agent": "factory",
   "instructions": [".factory/FACTORY.md"],
   "tool_output": {

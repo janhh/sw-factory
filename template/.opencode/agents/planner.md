@@ -1,7 +1,7 @@
 ---
 description: Produces a concise implementation plan without changing production code
 mode: subagent
-model: ollama/kimi-k3.1-pro:cloud#medium
+model: ollama/glm-5.4:cloud#high
 steps: 16
 color: "#78aff3"
 permissions:

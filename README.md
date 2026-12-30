@@ -221,8 +221,8 @@ Siden har kun GET-endepunkter og kan ikke godkjenne eller endre features. Den bi
 
 | Agent | Standardmodell | Rolle |
 |---|---|---|
-| `factory` | `ollama/kimi-k3.1-pro:cloud#medium` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
-| `planner` | `ollama/kimi-k3.1-pro:cloud#medium` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
+| `factory` | `ollama/glm-5.4:cloud#low` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
+| `planner` | `ollama/glm-5.4:cloud#high` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
 | `builder` | `ollama/deepseek-v4.1-flash:cloud#low` | Implementerer og kjører relevante tester. |
 | `reviewer` | `ollama/glm-5.3-flash:cloud#low` | Kontrollerer faktisk diff og testbevis uten å redigere. |
 

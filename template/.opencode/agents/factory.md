@@ -1,7 +1,7 @@
 ---
 description: Coordinates one feature through planning, implementation, review, and human approval
 mode: primary
-model: ollama/kimi-k3.1-pro:cloud#medium
+model: ollama/glm-5.4:cloud#low
 steps: 40
 color: "#73d7b0"
 permissions:

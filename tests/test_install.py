@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -213,6 +214,21 @@ class InstallTests(unittest.TestCase):
         for name in ("new", "approve", "verification", "revise", "resume", "status"):
             content = (SOURCE_ROOT / f"template/.opencode/commands/factory/{name}.md").read_text()
             self.assertIn("agent: factory", content)
+
+    def test_model_references_agree_across_agents_config_and_readme(self) -> None:
+        def agent_model(name: str) -> str:
+            content = (SOURCE_ROOT / f"template/.opencode/agents/{name}.md").read_text(encoding="utf-8")
+            match = re.search(r"^model: (ollama/\S+)$", content, re.MULTILINE)
+            self.assertIsNotNone(match, name)
+            return match.group(1)
+
+        readme = (SOURCE_ROOT / "README.md").read_text(encoding="utf-8")
+        for name in ("factory", "planner", "builder", "reviewer"):
+            self.assertRegex(readme, rf"(?m)^\| `{name}` \| `{re.escape(agent_model(name))}` \|", name)
+        config = json.loads((SOURCE_ROOT / "template/.opencode/opencode.json").read_text())
+        # The root model cannot carry a variant, so it follows the default primary agent's model without one.
+        self.assertEqual(config["default_agent"], "factory")
+        self.assertEqual(config["model"], agent_model("factory").split("#")[0])
 
 
 if __name__ == "__main__":
