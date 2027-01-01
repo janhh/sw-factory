@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Coordinates one feature through planning, implementation, review, and human approval
-model: gemini-helium-low
+model: inherit
 mainAgent: true
 subagent: false
 tools:

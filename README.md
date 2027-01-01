@@ -218,14 +218,14 @@ Siden har kun GET-endepunkter og kan ikke godkjenne eller endre features. Den bi
 
 ## Roller og modeller
 
-| Agent | OpenCode (Ollama) | Antigravity (gratisplan) | Rolle |
+| Agent | OpenCode (Ollama) | Antigravity (modell-tier) | Rolle |
 |---|---|---|---|
-| `factory` | `ollama/glm-5.4:cloud#low` | `gemini-helium-low` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
-| `planner` | `ollama/glm-5.4:cloud#high` | `gemini-helium-high` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
-| `builder` | `ollama/deepseek-v4.1-flash:cloud#low` | `gemini-helium-low` | Implementerer og kjører relevante tester. |
-| `reviewer` | `ollama/glm-5.3-flash:cloud#low` | `gemini-helium-low` | Kontrollerer faktisk diff og testbevis uten å redigere. |
+| `factory` | `ollama/glm-5.4:cloud#low` | `inherit` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
+| `planner` | `ollama/glm-5.4:cloud#high` | `inherit` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
+| `builder` | `ollama/deepseek-v4.1-flash:cloud#low` | `flash` | Implementerer og kjører relevante tester. |
+| `reviewer` | `ollama/glm-5.3-flash:cloud#low` | `flash` | Kontrollerer faktisk diff og testbevis uten å redigere. |
 
-Modellvalgene ligger under `template/opencode/.opencode/agents/` og `template/antigravity/.agents/agents/` i dette repoet.
+Modellvalgene ligger under `template/opencode/.opencode/agents/` og `template/antigravity/.agents/agents/` i dette repoet. Antigravity godtar kun tier-verdier (`inherit`, `flash_lite`, `flash`, `pro`) i agent-frontmatter; velg konkret øktmodell med f.eks. `agy --agent factory --model gemini-helium-low` (gratisplan-kompatibel).
 
 Agentfilene administreres av installasjonsprogrammet og spores med SHA-256 i `.factory/install.json`. Lokale endringer blokkerer stille overskriving eller sletting ved `--upgrade` / target-bytte (bruk `--force` hvis du eksplisitt vil overskrive).
 

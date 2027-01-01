@@ -342,7 +342,9 @@ class InstallTests(unittest.TestCase):
             content = (SOURCE_ROOT / f"template/antigravity/.agents/agents/{name}.md").read_text()
             self.assertTrue(content.startswith("---\n"))
             self.assertIn(f"name: {name}\n", content)
-            self.assertIn("model: gemini-helium-", content)
+            self.assertRegex(content, r"(?m)^model: (inherit|flash_lite|flash|pro)$")
+        rule = (SOURCE_ROOT / "template/antigravity/.agents/rules/factory-antigravity.md").read_text()
+        self.assertRegex(rule, r"(?m)^trigger: (always_on|model_decision|glob|manual)$")
         factory_agy = (SOURCE_ROOT / "template/antigravity/.agents/agents/factory.md").read_text()
         self.assertIn("mainAgent: true", factory_agy)
         reviewer_agy = (SOURCE_ROOT / "template/antigravity/.agents/agents/reviewer.md").read_text()
@@ -404,7 +406,7 @@ class InstallTests(unittest.TestCase):
 
         def antigravity_model(name: str) -> str:
             content = (SOURCE_ROOT / f"template/antigravity/.agents/agents/{name}.md").read_text(encoding="utf-8")
-            match = re.search(r"^model: (gemini-\S+)$", content, re.MULTILINE)
+            match = re.search(r"^model: (inherit|flash_lite|flash|pro)$", content, re.MULTILINE)
             self.assertIsNotNone(match, name)
             return match.group(1)
 

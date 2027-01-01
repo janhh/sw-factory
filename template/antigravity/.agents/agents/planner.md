@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Produces a concise implementation plan without changing production code
-model: gemini-helium-high
+model: inherit
 mainAgent: false
 subagent: true
 tools:

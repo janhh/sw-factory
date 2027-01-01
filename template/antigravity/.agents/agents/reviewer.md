@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviews feature diffs and verification evidence without editing or running write-capable commands
-model: gemini-helium-low
+model: flash
 mainAgent: false
 subagent: true
 tools:

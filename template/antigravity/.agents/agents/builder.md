@@ -1,7 +1,7 @@
 ---
 name: builder
 description: Implements and verifies one approved feature with minimal focused changes
-model: gemini-helium-low
+model: flash
 mainAgent: false
 subagent: true
 tools:
