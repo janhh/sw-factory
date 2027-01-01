@@ -1,32 +1,34 @@
-# Software Factory for OpenCode
+# Software Factory for OpenCode & Antigravity
 
-En liten, generisk og filbasert software factory for utvikling med OpenCode og Ollama. Fabrikken planlegger, implementerer, verifiserer og gjennomgår **én feature om gangen**, med menneskelig godkjenning både etter plan og etter ferdig resultat.
+En liten, generisk og filbasert software factory for utvikling med **OpenCode (Ollama)** eller **Antigravity**. Fabrikken planlegger, implementerer, verifiserer og gjennomgår **én feature om gangen**, med menneskelig godkjenning både etter plan og etter ferdig resultat.
 
 Målet er kontrollerbar automasjon med lavt tokenforbruk – ikke en uovervåket agent som kjører evig.
 
 ## Funksjoner
 
-- Fire OpenCode-roller med ulike Ollama-modeller og avgrensede tillatelser.
+- To utbyttbare adaptere fra samme kilde-repo: `--target opencode` (`.opencode/`) og `--target antigravity` (`.agents/`).
+- Fire roller med avgrensede tillatelser og token-effektive standardmodeller.
 - Prosjekteide verifiseringsprofiler med en lokal runner og hash-basert tillitsgodkjenning.
 - To faste menneskelige porter for plan og leveranse, samt en egen tillitsport ved nye eller endrede verifiseringsprofiler.
+- SHA-256-sporing av alle administrerte filer i `.factory/install.json`, med `--dry-run` og `--force` for trygg oppgradering og target-bytte.
 - Deterministisk statusmaskin med kontrollerte overganger og maksimalt to automatiske reparasjonsrunder.
 - Korte feature-planer og leveranserapporter på engelsk; brukerveiledning og svar på norsk.
-- Read-only dashboard med sanntidsoppdateringer via Server-Sent Events og polling-fallback.
+- Read-only dashboard som automatisk viser riktige kommandoer for aktivt target, med Server-Sent Events og polling-fallback.
 - Kun Python-standardbibliotek og statisk HTML/CSS/JavaScript. Ingen npm-, pip-, database- eller plugin-installasjon.
 - Konfliktsikker installasjon i nye og eksisterende prosjekter.
 
 ## Forutsetninger
 
 - Python 3.10 eller nyere.
-- OpenCode V2 med Ollama-kobling konfigurert.
-- Modellene under må være tilgjengelige i OpenCode. Kontroller med `/models` og koble til Ollama med `/connect` ved behov.
+- **OpenCode-target:** OpenCode V2 med Ollama-kobling konfigurert (sjekk modeller med `/models`).
+- **Antigravity-target:** Antigravity CLI (`agy`) innlogget på personlig konto eller Workspace-konto (standardmodellene er gratisplan-kompatible `Gemini Helium`-modeller).
 - Git anbefales for målprosjektet, men er ikke nødvendig for installasjonen eller dashboardet.
 
-Ingen Ollama-nøkler eller andre hemmeligheter lagres i dette repoet.
+Ingen nøkler eller andre hemmeligheter lagres i dette repoet.
 
 ## Hurtigstart
 
-Kommandoene antar at `sw-factory` og det nye prosjektet ligger side om side. Tilpass stiene ved behov.
+`--target opencode|antigravity` er **påkrevd** ved ny installasjon (ingen skjult standard).
 
 ### Nytt prosjekt
 
@@ -34,33 +36,30 @@ Kommandoene antar at `sw-factory` og det nye prosjektet ligger side om side. Til
 mkdir my-project
 cd my-project
 git init
-python3 ../sw-factory/install.py .
-opencode
+python3 ../sw-factory/install.py . --target opencode      # eller: --target antigravity
 ```
 
-Start deretter første feature i OpenCode:
+Start deretter i valgt verktøy:
 
-```text
-/factory new Legg til eksport av resultater som CSV
-```
+- **OpenCode:** kjør `opencode` og start første feature med `/factory new Legg til eksport av resultater som CSV`.
+- **Antigravity:** kjør `agy --agent factory` og start første feature med `/factory-new Legg til eksport av resultater som CSV`.
 
 ### Eksisterende prosjekt
 
-Installer fra katalogen hvor dette repoet ligger:
-
 ```bash
-python3 /path/to/sw-factory/install.py /path/to/existing-project
-cd /path/to/existing-project
-opencode
+python3 /path/to/sw-factory/install.py /path/to/existing-project --target antigravity --dry-run
+python3 /path/to/sw-factory/install.py /path/to/existing-project --target antigravity
 ```
 
-Installasjonen overskriver ikke prosjektets `AGENTS.md`, `README.md` eller en eventuell rotfil `opencode.json`. OpenCode slår sammen eksisterende konfigurasjon med den nye `.opencode/opencode.json`.
+Installasjonen overskriver ikke prosjektets `AGENTS.md`, `README.md`, en eventuell rotfil `opencode.json` eller `verification/`.
 
-Hvis en fil som selve installasjonen administrerer allerede finnes med annet innhold, avbrytes hele installasjonen før det skrives nye filer. Dette beskytter eksisterende oppsett mot utilsiktet overskriving. Slå eventuelt sammen slike konflikter manuelt før du prøver igjen.
+Hvis en fil allerede finnes med annet innhold, avbrytes hele installasjonen før det skrives nye filer.
 
-Installasjon i selve `sw-factory`-kildemappen er blokkert. Hvis du ved en feil står der og kjører `python3 ../sw-factory/install.py .`, avbrytes skriptet før noe skrives. Gå først til det egentlige prosjektet og kjør kommandoen derfra.
+Installasjon i selve `sw-factory`-kildemappen er blokkert.
 
 ## Feature-for-feature
+
+Kommandoene under viser OpenCode-syntaks; i Antigravity bruker du bindestrek i stedet for mellomrom (`/factory-new`, `/factory-approve`, `/factory-verification`, `/factory-revise`, `/factory-resume`, `/factory-status`).
 
 La oss anta at OpenCode oppretter ID `F001`.
 
@@ -219,16 +218,16 @@ Siden har kun GET-endepunkter og kan ikke godkjenne eller endre features. Den bi
 
 ## Roller og modeller
 
-| Agent | Standardmodell | Rolle |
-|---|---|---|
-| `factory` | `ollama/glm-5.4:cloud#low` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
-| `planner` | `ollama/glm-5.4:cloud#high` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
-| `builder` | `ollama/deepseek-v4.1-flash:cloud#low` | Implementerer og kjører relevante tester. |
-| `reviewer` | `ollama/glm-5.3-flash:cloud#low` | Kontrollerer faktisk diff og testbevis uten å redigere. |
+| Agent | OpenCode (Ollama) | Antigravity (gratisplan) | Rolle |
+|---|---|---|---|
+| `factory` | `ollama/glm-5.4:cloud#low` | `gemini-helium-low` | Orkestrerer og eier statusoverganger; skriver ikke produksjonskode. |
+| `planner` | `ollama/glm-5.4:cloud#high` | `gemini-helium-high` | Lager omfang, akseptkriterier, plan og valideringsstrategi. |
+| `builder` | `ollama/deepseek-v4.1-flash:cloud#low` | `gemini-helium-low` | Implementerer og kjører relevante tester. |
+| `reviewer` | `ollama/glm-5.3-flash:cloud#low` | `gemini-helium-low` | Kontrollerer faktisk diff og testbevis uten å redigere. |
 
-Modellvalgene ligger i `template/.opencode/agents/` i dette repoet. I et installert prosjekt ligger de under `.opencode/agents/`. Bruk `/models` for å kontroller gyldige ID-er før du endrer dem.
+Modellvalgene ligger under `template/opencode/.opencode/agents/` og `template/antigravity/.agents/agents/` i dette repoet.
 
-Agentfilene administreres av installasjonsprogrammet og kan bli erstattet ved oppgradering. Versjonshåndter lokale tilpasninger, eller gjør endringen i kilde-repoet før du installerer og oppgraderer.
+Agentfilene administreres av installasjonsprogrammet og spores med SHA-256 i `.factory/install.json`. Lokale endringer blokkerer stille overskriving eller sletting ved `--upgrade` / target-bytte (bruk `--force` hvis du eksplisitt vil overskrive).
 
 ## Hvordan tokenforbruket holdes nede
 
@@ -279,23 +278,29 @@ verification/                  # Prosjekteide profiler/scripts, ikke fabrikkadmi
 
 `feature.md`, `verification.json` og `report.md` er de varige, lesbare feature-artefaktene. `state.json` og `events.jsonl` er lokal kjøretilstand og skal ikke redigeres manuelt. Bruk fabrikkens CLI slik at overganger og hendelser forblir konsistente. Prosjekteide filer under `verification/` og lokal profiltillit under `.factory/local/` berøres ikke av fabrikkoppgraderinger.
 
-## Oppgradering
+## Oppgradering og bytte av target
 
-Kjør installasjonsprogrammet fra den nye versjonen av `sw-factory`:
+Vanlig oppgradering (beholder aktivt `target` fra `.factory/install.json`; eldre v1-manifester uten `target` tolkes som `opencode`):
 
 ```bash
+python3 /path/to/sw-factory/install.py /path/to/project --upgrade --dry-run
 python3 /path/to/sw-factory/install.py /path/to/project --upgrade
 ```
 
-Oppgraderingen:
+Bytte mellom `opencode` og `antigravity` i et eksisterende prosjekt:
 
-- oppdaterer administrerte OpenCode-filer, dokumentasjon og Python-verktøy;
-- bevarer `.factory/config.json`;
-- berører ikke `.factory/features/`, `.factory/local/` eller prosjektets `verification/`;
-- berører ikke prosjektets `AGENTS.md` eller kildekode;
-- sletter ikke gamle eller ukjente prosjektfiler.
+```bash
+python3 /path/to/sw-factory/install.py /path/to/project --upgrade --target=antigravity --dry-run
+python3 /path/to/sw-factory/install.py /path/to/project --upgrade --target=antigravity
+```
 
-Administrerte filer som er tilpasset lokalt, kan bli overskrevet. Ta diff/commit før oppgradering slik at tilpasninger kan slås sammen kontrollert.
+Oppgraderingen og target-byttet:
+
+- oppdaterer delte verktøy og dokumentasjon under `.factory/`;
+- fjerner administrerte filer (og tomme mapper) fra forrige target når du bytter mellom `opencode` og `antigravity`;
+- bruker SHA-256-hasher i `.factory/install.json` (schema v2) slik at lokalt endrede administrerte filer ikke overskrives eller slettes uten `--force`;
+- bevarer `.factory/config.json`, `.factory/features/`, `.factory/local/`, prosjektets `verification/`, `AGENTS.md`, eventuell rotfil `opencode.json` og kildekode;
+- lar deg migrere sømløst fra eldre v1-manifester uten `file_hashes` (sporing starter fra første v2-oppgradering).
 
 ## Feature branches og HEAD
 

@@ -38,8 +38,14 @@ class DashboardTests(unittest.TestCase):
     def test_health_snapshot_static_files_and_artifacts(self) -> None:
         self.assertTrue(self.get_json("/api/health")["ok"])
         snapshot = self.get_json("/api/features")
+        self.assertEqual(snapshot["target"], "opencode")
         self.assertEqual(snapshot["features"][0]["title"], "Dashboard feature")
         self.assertEqual(snapshot["errors"], [])
+
+        manifest_path = Path(self.temporary.name) / ".factory/install.json"
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(json.dumps({"target": "antigravity", "files": []}), encoding="utf-8")
+        self.assertEqual(self.get_json("/api/features")["target"], "antigravity")
         artifacts = self.get_json("/api/features/F001/artifacts")
         self.assertIn("Show status", artifacts["feature"])
         self.assertIn("Delivery report", artifacts["report"])
@@ -64,14 +70,17 @@ class DashboardTests(unittest.TestCase):
         script = (source_root / "sw_factory/static/dashboard.js").read_text(encoding="utf-8")
         page = (source_root / "sw_factory/static/index.html").read_text(encoding="utf-8")
         self.assertIn('awaiting_verification_trust: "Verifisering venter på tillit"', script)
-        self.assertIn('`/factory verification ${feature.id} trust`', script)
-        self.assertIn('`/factory verification ${feature.id} guarded`', script)
+        self.assertIn('`/factory verification ${id} trust`', script)
+        self.assertIn('`/factory verification ${id} guarded`', script)
+        self.assertIn('`/factory-verification ${id} trust`', script)
+        self.assertIn('`/factory-verification ${id} guarded`', script)
         self.assertIn('groups.needs.includes(feature.status)', script)
         self.assertIn("pendingVerification.profile_path", script)
         self.assertIn("Hashede script- og helper-filer:", script)
         self.assertIn("...files.map((file)", script)
         self.assertIn("detail-verification-profile", page)
         self.assertIn("detail-verification-context", page)
+        self.assertIn('id="approval-heading"', page)
 
     def read_event(self, response) -> tuple[str | None, dict]:
         event_name = None

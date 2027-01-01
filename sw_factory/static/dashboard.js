@@ -26,6 +26,30 @@ const groups = {
   done: ["done"],
 };
 
+const targetMeta = {
+  opencode: {
+    label: "OpenCode",
+    emptyHint: "Start i OpenCode med:",
+    emptyCommand: "/factory new Beskriv den første featuren",
+    detailHeading: "Neste steg i OpenCode",
+    approve: (id) => `/factory approve ${id}`,
+    revise: (id) => `/factory revise ${id} <tilbakemelding>`,
+    trust: (id) => `/factory verification ${id} trust`,
+    guarded: (id) => `/factory verification ${id} guarded`,
+  },
+  antigravity: {
+    label: "Antigravity",
+    emptyHint: "Start i Antigravity (agy --agent factory) med:",
+    emptyCommand: "/factory-new Beskriv den første featuren",
+    detailHeading: "Neste steg i Antigravity",
+    approve: (id) => `/factory-approve ${id}`,
+    revise: (id) => `/factory-revise ${id} <tilbakemelding>`,
+    trust: (id) => `/factory-verification ${id} trust`,
+    guarded: (id) => `/factory-verification ${id} guarded`,
+  },
+};
+
+let activeTarget = "opencode";
 let features = [];
 let selectedId = null;
 let artifactRequest = 0;
@@ -107,7 +131,25 @@ async function fetchSnapshot() {
   }
 }
 
+function currentTargetMeta() {
+  return targetMeta[activeTarget] || targetMeta.opencode;
+}
+
+function updateTargetHints() {
+  const meta = currentTargetMeta();
+  const emptyHint = document.getElementById("empty-hint");
+  const emptyCommand = document.getElementById("empty-command");
+  const approvalHeading = document.getElementById("approval-heading");
+  if (emptyHint) emptyHint.textContent = meta.emptyHint;
+  if (emptyCommand) emptyCommand.textContent = meta.emptyCommand;
+  if (approvalHeading) approvalHeading.textContent = meta.detailHeading;
+}
+
 function applySnapshot(snapshot) {
+  if (snapshot.target && Object.prototype.hasOwnProperty.call(targetMeta, snapshot.target)) {
+    activeTarget = snapshot.target;
+  }
+  updateTargetHints();
   features = Array.isArray(snapshot.features) ? snapshot.features : [];
   render();
   const errors = document.getElementById("errors");
@@ -180,16 +222,17 @@ function showDetail(featureId) {
   const needsApproval = groups.needs.includes(feature.status);
   document.getElementById("approval-help").hidden = !needsApproval;
   if (needsApproval) {
+    const meta = currentTargetMeta();
     const verificationTrust = feature.status === "awaiting_verification_trust";
     document.getElementById("approval-command").textContent = verificationTrust
-      ? `/factory verification ${feature.id} trust`
-      : `/factory approve ${feature.id}`;
+      ? meta.trust(feature.id)
+      : meta.approve(feature.id);
     document.getElementById("alternative-label").textContent = verificationTrust
       ? "Fortsett med enkeltgodkjenninger:"
       : "For endringer:";
     document.getElementById("revision-command").textContent = verificationTrust
-      ? `/factory verification ${feature.id} guarded`
-      : `/factory revise ${feature.id} <tilbakemelding>`;
+      ? meta.guarded(feature.id)
+      : meta.revise(feature.id);
   }
 }
 

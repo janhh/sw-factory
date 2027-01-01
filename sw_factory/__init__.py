@@ -1,3 +1,3 @@
-"""A small, file-based agentic software factory for OpenCode."""
+"""A small, file-based agentic software factory for OpenCode and Antigravity."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"

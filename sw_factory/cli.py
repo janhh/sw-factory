@@ -1,4 +1,4 @@
-"""Command-line interface used by OpenCode agents and developers."""
+"""Command-line interface used by factory agents and developers."""
 
 from __future__ import annotations
 

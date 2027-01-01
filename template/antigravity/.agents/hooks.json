@@ -1,0 +1,26 @@
+{
+  "sw-factory-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/factory_guard.py",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "edit_file|write_file|read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/factory_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

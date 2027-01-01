@@ -290,6 +290,17 @@ class FeatureStore:
         features.sort(key=lambda item: item["id"])
         return features
 
+    def installed_target(self) -> str:
+        manifest_path = self.factory_dir / "install.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return "opencode"
+        target = manifest.get("target") if isinstance(manifest, dict) else None
+        if target in {"opencode", "antigravity"}:
+            return target
+        return "opencode"
+
     def snapshot(self) -> dict[str, Any]:
         features: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
@@ -306,7 +317,12 @@ class FeatureStore:
                 except StateError as exc:
                     errors.append({"path": self._relative(state_path), "error": str(exc)})
         features.sort(key=lambda item: item["id"])
-        return {"generated_at": utc_now(), "features": features, "errors": errors}
+        return {
+            "generated_at": utc_now(),
+            "target": self.installed_target(),
+            "features": features,
+            "errors": errors,
+        }
 
     def artifacts(self, feature_id: str) -> dict[str, str]:
         directory = self.directory_for(feature_id)

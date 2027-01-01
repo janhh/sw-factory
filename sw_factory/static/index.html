@@ -32,8 +32,8 @@
     <div id="errors" class="errors" hidden></div>
     <div id="empty" class="empty-state">
       <h2>Ingen features ennå</h2>
-      <p>Start i OpenCode med:</p>
-      <code>/factory new Beskriv den første featuren</code>
+      <p id="empty-hint">Start i OpenCode med:</p>
+      <code id="empty-command">/factory new Beskriv den første featuren</code>
     </div>
 
     <div class="workspace">
@@ -73,7 +73,7 @@
         </dl>
         <div id="detail-blocker" class="blocker" hidden></div>
         <section id="approval-help" class="approval-help" hidden>
-          <h3>Neste steg i OpenCode</h3>
+          <h3 id="approval-heading">Neste steg i OpenCode</h3>
           <code id="approval-command"></code>
           <p><span id="alternative-label">For endringer:</span> <code id="revision-command"></code></p>
         </section>
